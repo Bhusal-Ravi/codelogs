@@ -1,6 +1,7 @@
 import express from 'express'
-import gitwebhookRoute from './routes/github_webhook.ts'
+import gitwebhookRoute from './routes/github_webhook'
 import cors from 'cors'
+import './queue/webhook_queue'
 
 const app = express()
 const corsOptions = {

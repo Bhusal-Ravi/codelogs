@@ -7,9 +7,12 @@ ref: string;
 
     repository: {
     full_name: string;
+     html_urL:string;
   };
 
-     head_commit: {
+   
+
+    head_commit: {
     id: string;
     message: string;
     timestamp: string;
@@ -18,5 +21,8 @@ ref: string;
     modified: string[];
   } | null;
 }
+
+
+
 
 

@@ -1,5 +1,6 @@
 import express from 'express'
 import { GitHubWebHook } from '../types/githubWebhook'
+import { webhookQueue } from '../queue/webhook_queue'
 const router = express.Router()
 
 
@@ -11,9 +12,9 @@ router.post('/webhook', async (req,res)=>{
           return  res.status(403).json("No data provided")
         }
         
-        
+        webhookQueue
 
-        return res.status(200).json("All required data obtainedd")
+        return res.status(200).json("All required data obtained")
       
     }catch(error){
         console.log(error)
