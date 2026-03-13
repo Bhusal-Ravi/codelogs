@@ -2,6 +2,9 @@ import express from 'express'
 import gitwebhookRoute from './routes/github_webhook'
 import cors from 'cors'
 import './queue/webhook_queue'
+import { dbConnect } from './config/db_connection'
+
+
 
 const app = express()
 const corsOptions = {
@@ -11,6 +14,9 @@ const corsOptions = {
     allowedHeaders: ['Content-Type', 'Authorization'],
     optionsSuccessStatus: 204,
 };
+//check db connection
+ dbConnect()
+ 
 
 
 

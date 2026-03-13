@@ -12,7 +12,12 @@ router.post('/webhook', async (req,res)=>{
           return  res.status(403).json("No data provided")
         }
         
-        webhookQueue
+       webhookQueue.add('webhook_data',data, { removeOnComplete: true, removeOnFail: 100,
+    attempts: 3,
+    backoff: {
+      type: 'fixed',
+      delay: 1000,
+    }, })
 
         return res.status(200).json("All required data obtained")
       

@@ -1,13 +1,14 @@
 export interface GitHubWebHook {
-ref: string;
-  compare: string;
-  pusher: {
+
+compare: string;
+pusher: {
     name: string;
   };
 
     repository: {
     full_name: string;
-     html_urL:string;
+     html_url:string;
+     default_branch: string;
   };
 
    
@@ -20,6 +21,21 @@ ref: string;
     removed: string[];
     modified: string[];
   } | null;
+}
+
+
+export interface CommitHistory {
+    commit_id:string  ,
+    commit_message:string  ,
+    commit_timestamp:string,
+    added:string[] ,
+    removed:string[],
+    modified:string[],
+    repo_name:string,
+    repo_url:string,
+    code_pusher:string ,
+    branch:string ,
+    commit_type:string 
 }
 
 
