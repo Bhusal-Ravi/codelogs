@@ -1,5 +1,5 @@
 import dotenv from 'dotenv'
-import { RedisConnection } from '../types/redisConnection'
+import type { RedisConnection } from '../types/redisConnection.ts'
 dotenv.config()
 
 

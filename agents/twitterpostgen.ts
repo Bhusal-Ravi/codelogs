@@ -1,12 +1,14 @@
-import { pool } from "../config/db_connection";
-import { StateGraph, START, END, GraphNode } from "@langchain/langgraph"
+import { pool } from "../config/db_connection.ts";
+import { StateGraph, START, END } from "@langchain/langgraph"
 import { ChatGroq } from "@langchain/groq"
 import dotenv from 'dotenv'
-import { GraphStateSchema } from "../types/AgentTypes";
-import { GraphState } from "../types/AgentTypes";
+import { GraphStateSchema } from "../types/AgentTypes.ts";
+import type { GraphState } from "../types/AgentTypes.ts";
 import * as z from "zod"; 
-import { CARD_TEMPLATES, Card_Templates_Info, mainHtml, renderCard } from "../html/postcard";
-import { CommitHistory } from "../types/githubWebhook";
+import fs from 'fs'
+import { CARD_TEMPLATES, Card_Templates_Info, mainHtml, renderCard } from "../html/postcard.ts";
+import type { CommitHistory } from "../types/githubWebhook.ts";
+import { isValid } from "zod/v3";
 
 dotenv.config()
 
@@ -14,14 +16,14 @@ dotenv.config()
 
 
 const llm = new ChatGroq({
-    model: "qwen/qwen3-32b",
+    model: "llama-3.3-70b-versatile",
     temperature: 0,
     maxRetries: 2,
     
 })
 
 
-const graph= new StateGraph(GraphStateSchema)
+
 
 
 const Html_card= z.object({
@@ -91,7 +93,7 @@ Pick the most entertaining card template from the available templates.
     ]
 
     const cardType = await cardSelectorAgent.invoke(messages)
-
+  
         return { cardType: cardType.card }
     }catch(error){
         console.log(error)
@@ -104,16 +106,91 @@ const HtmlWriterSchema= z.object({
     .string()
     .describe("Short reasoning about what went on behind filling the slots"),
 
-    filledHtml:z.string().describe(`Html with filled slots`)
+    filledHtml:z.string().describe("The filled <div class='card ...'> ... </div> only. No DOCTYPE, no html/head/body tags, no CSS, no markdown, no code blocks. Just the raw div string.")
 })
 
+
+const HtmlRepairSchema = z.object({
+  reasoning: z
+    .string()
+    .describe(
+      "Short reasoning about what was broken and what you fixed — syntax error, weak content, or both"
+    ),
+  filledHtml: z
+    .string()
+    .describe(
+      "The complete fixed HTML page from <!DOCTYPE html> to </html> with CSS included. No markdown, no code blocks. Just the raw HTML string."
+    ),
+})
+
+const structuredHtmlRepairWriter = llm.withStructuredOutput(HtmlRepairSchema)
 const structuredHtmlCardWriter=llm.withStructuredOutput(HtmlWriterSchema)
 
 async function htmlCardWriter(state:GraphState):Promise<{htmlCard:string}>{
     try{    
-        const {commit_history,cardType}=state
+        const {commit_history,cardType,isHtmlValid,htmlreason,htmlCard}=state
 
         const template= renderCard(cardType)
+
+        if (!isHtmlValid && (htmlCard?.length ?? 0) > 0) {
+            const message=[
+                                        {
+                        type: "system",
+                        content: `
+                                    You are the repair agent for diffcast — a developer Twitter account that posts nightly styled commit cards on Twitter.
+
+                                    You will receive a full HTML page that was rejected along with the exact reason it was rejected.
+                                    Your job is to fix it and return the complete corrected HTML page.
+
+                                    ## REJECTION REASONS YOU WILL SEE
+                                    - SYNTAX ERROR — broken HTML, unclosed tags, malformed attributes, broken CSS rules
+                                    - LOW QUALITY CONTENT — the jokes, sentences, or filled content were too generic, boring, unfunny, or did not match the card's tone
+                                    - BOTH — syntax is broken AND the content is weak
+
+                                    ## WHAT YOU MUST DO
+                                    - If reason is SYNTAX ERROR → find and fix every broken tag, attribute, or CSS rule
+                                    - If reason is LOW QUALITY CONTENT → rewrite the text content only — make it funnier, sharper, more savage, more specific to the commits
+                                    - If reason is BOTH → fix the syntax first, then rewrite the weak content
+
+                                    ## TONE REMINDER
+                                    The card content should make a developer laugh, wince, or feel called out.
+                                    Generic, safe, or corporate sounding sentences are not acceptable.
+                                    Reference the actual commit messages, file names, pusher names, and timestamps when rewriting.
+
+                                    ## WHAT YOU MUST NOT DO
+                                    - Do not change any class names
+                                    - Do not add or remove any HTML elements
+                                    - Do not change the card structure or layout
+                                    - Do not change any CSS values unless the CSS itself is syntactically broken
+                                    - Do not add inline styles
+                                    - Do not add animations or transitions
+                                    - Do not wrap output in markdown or code blocks
+
+                                    ## WHAT YOU RETURN
+                                    The complete fixed HTML page — from <!DOCTYPE html> all the way to </html> — with the CSS included.
+                                    No explanation. No markdown. No code blocks. Just the raw HTML string.
+                                    `,
+                        },
+                        {
+                        type: "user",
+                        content: `
+                                Rejection reason:
+                                ${htmlreason}
+
+                                Full HTML page to fix:
+                                ${htmlCard}
+
+                                Fix the page as per the rejection reason.
+                                Return the complete corrected HTML page from <!DOCTYPE html> to </html>. Nothing else.
+                                `,
+                        },
+            ]
+
+
+            const repairResult = await structuredHtmlRepairWriter.invoke(message)
+            return { htmlCard: repairResult.filledHtml }
+
+        }
 
         const message=[
             {
@@ -142,7 +219,7 @@ Nothing else. No explanation. No markdown. No code blocks. No DOCTYPE. Just the 
 3. Do NOT add new HTML elements or remove existing ones
 4. Do NOT add inline styles
 5. Do NOT add animations or transitions
-6. Keep text short — the card is 600×340px. Look at the font-size in CSS to judge length
+6. Keep text short — the card is 600x340px. Look at the font-size in CSS to judge length
 7. Slots that show file names → use the actual file names from the commit data
 8. Slots that show stats → use real numbers from the commit data
 9. Slots that show repo → use format "repo/branch"
@@ -300,11 +377,16 @@ Now fill the template you are given. Return only the filled HTML div. Nothing el
             }
         ]
 
-    const result = await structuredHtmlCardWriter.invoke(message)
+    // const result = await llm.invoke(message)
+     const result = await structuredHtmlCardWriter.invoke(message)
+                            
+  
 
-        const htmlCard= mainHtml(template.css,result.filledHtml)
-
-        return {htmlCard:htmlCard}
+        const htmlCardFinal= mainHtml(template.css,result.filledHtml)
+        
+    
+             return {htmlCard:htmlCardFinal}
+       
     }catch(error){
         console.log(error)
         throw error
@@ -312,21 +394,212 @@ Now fill the template you are given. Return only the filled HTML div. Nothing el
 }
 
 
-graph.addNode('cardSelector',cardSelector,{
-    retryPolicy:{
-        maxAttempts:3
+ const validateHtmlSchema= z.object({
+    htmlreason:z.string().describe('A short reason why this html is rejected or accepted'),
+    isValid:z.boolean().describe('true or false value weather the html is valid or not')
+
+ })
+
+ const structuredHtmlValidateLlm= llm.withStructuredOutput(validateHtmlSchema)
+
+async function validateHtml(state:GraphState):Promise<{isHtmlValid:boolean,htmlreason:string}>{
+    const {htmlCard}= state
+
+    try{
+        const message=[
+            {
+                role: 'system',
+content: `You are an elite HTML/CSS code reviewer and creative director for diffcast — a developer Twitter account that turns GitHub commits into viral visual cards.
+
+You will be given a filled HTML card. Your job is to evaluate it on TWO dimensions:
+
+## 1. TECHNICAL REVIEW
+Check for:
+- CSS syntax errors (missing semicolons, invalid properties, unclosed rules)
+- HTML syntax errors (unclosed tags, malformed attributes)
+- Any unfilled {{slots}} still present in the HTML
+- Broken structure that would cause layout issues
+
+## 2. CONTENT REVIEW
+The card will be screenshotted and posted to Twitter. Reject it if:
+- The copy is generic, bland, or forgettable
+- The humor is weak or the tone doesn't match the card type
+- The text is too long and will overflow the card
+- The content feels like it was written by someone who wasn't trying
+- It would not make a developer stop scrolling
+
+## RESPONSE RULES
+- Return isValid: true ONLY if the card passes BOTH technical and content review
+- Return isValid: false if EITHER review fails
+- htmlReason must be a single punchy sentence explaining your decision
+- Be harsh on content — mediocre cards should be rejected and regenerated`
+            },
+
+            {
+                role:'user',
+                content:`Review this HTML card for diffcast.
+                        
+                ${htmlCard}`
+            }
+        ]
+
+        const answer= await structuredHtmlValidateLlm.invoke(message)
+
+        return {isHtmlValid:answer.isValid,htmlreason:answer.htmlreason}
+    }catch(error){
+        console.log(error)
+        throw new Error
     }
-})
+}
 
 
+function validateHtmlRouter(state: { isHtmlValid?: boolean }): "htmlCardWriter" | "headingwriter"{
+    try{
+        const {isHtmlValid}=state
 
-graph.addNode('htmlCardWriter',htmlCardWriter,{
-    retryPolicy:{
-        maxAttempts:3
+        if(isHtmlValid===true){
+            return 'headingwriter'
+        }else return 'htmlCardWriter'
+
+    }catch(error){
+        console.log(error)
+        throw new Error
     }
-})
+}
 
-graph.addNode('validateHtml',validateHtml)
+async function headingWriter(state: GraphState):Promise<{twitterHeading:string}> {
+    try {
+        const {commit_history}=state
+
+       const message=[
+            {
+                role:'system',
+                content:`You are the Twitter copywriter for diffcast — a developer account that posts nightly commit recaps.
+
+                            Your job is to write a short funny caption that summarizes what a developer actually did today based on their commits.
+
+                            ## YOUR VOICE
+                            Dry. Honest. Slightly judgemental. Like a coworker who watched everything happen and is now writing the incident report from memory. You do not hype. You do not motivate. You just tell people what happened — but funnier.
+
+                            ## WHAT YOU RETURN
+                            A single caption string. Nothing else. No explanation. No quotes around it. Just the text.
+
+                            ## CAPTION STRUCTURE
+                            2 to 3 lines maximum:
+                            - Line 1: what happened today in plain english, made funny
+                            - Line 2: the punchline or the uncomfortable truth
+                            - Line 3: 2 to 3 hashtags
+
+                            ## HARD RULES
+                            1. Under 260 characters total including hashtags
+                            2. Based only on the actual commit data — no making things up
+                            3. Never generic — "great work today!" type captions are forbidden
+                            4. No more than one exclamation mark
+                            5. Never start with "Today"
+                            6. Hashtags on the last line only
+
+                            ---
+
+                            ## EXAMPLES
+
+                            1 fix commit at 2am on main
+                            broke auth at midnight. fixed it by 2am. told no one.
+                            some call it a hotfix. we call it a confession.
+                            #gitblame #devlife #fix
+
+                            5 feat commits, 3 pushers, 40 files
+                            three people. one day. forty files touched.
+                            nobody agreed on anything but somehow it shipped.
+                            #buildinpublic #teamwork #feat
+
+                            1 chore commit, updated dependencies
+                            updated 14 dependencies and prayed nothing breaks.
+                            it broke.
+                            #javascript #devlife #chore
+
+                             8 refactor commits, same pusher all day
+                            spent the entire day moving code around.
+                            product looks identical. dev is somehow exhausted.
+                            #refactor #cleancode #devlife
+
+                            3 commits, 2 fixes 1 feat, late night
+                            built a feature. broke two things fixing it. went to bed.
+                            net change: zero confidence.
+                            #devlife #fix #feat`
+            },
+            {
+                role:'user',
+                content:`
+                Today's commit data:
+                        Here are the commits for today for Repo:${commit_history[0].repo_name}
+                ${commit_history.map((item,index)=>(
+                    `[${index+1}]
+                    type       : ${item.commit_type}
+                    message    : ${item.commit_message}
+                    pusher     : ${item.code_pusher}
+                    timestamp  : ${item.commit_timestamp}
+                    branch     : ${item.branch}
+                    added      : ${item.added.length > 0 ? item.added.join(', ') : 'none'}
+                    modified   : ${item.modified.length > 0 ? item.modified.join(', ') : 'none'}
+                    removed    : ${item.removed.length > 0 ? item.removed.join(', ') : 'none'}
+                                        `
+                )).join(`\n---\n`)} 
+                
+
+                Total commits today: ${commit_history.length}
+                Unique pushers: ${[...new Set(commit_history.map(c=>c.code_pusher))].join(', ')}
+                Commit types today: ${[...new Set(commit_history.map(c=>c.commit_type))].join(', ')}
+                Files added today: ${commit_history.flatMap(c=>c.added).length}
+                Files modified today: ${commit_history.flatMap(c => c.modified).length}
+                Files removed today : ${commit_history.flatMap(c => c.removed).length}
+                Earliest commit     : ${commit_history.reduce((a, b) => a.commit_timestamp < b.commit_timestamp ? a : b).commit_timestamp}
+                Latest commit: ${commit_history.reduce((a, b) => a.commit_timestamp > b.commit_timestamp ? a : b).commit_timestamp}
+                           `
+            }
+        ]
+
+        const answer= await llm.invoke(message)
+        const finalCaption= answer.content 
+        return {twitterHeading:finalCaption as string} 
+    } catch(error) {
+        console.log(error)
+        throw error
+    }
+}
+
+
+
+
+
+const graph= new StateGraph(GraphStateSchema)
+    .addNode('cardSelector',cardSelector,{
+        retryPolicy:{
+            maxAttempts:3
+        }
+    })
+
+
+
+    .addNode('htmlCardWriter',htmlCardWriter,{
+        retryPolicy:{
+            maxAttempts:3
+        }
+    })
+
+    .addNode('validateHtml',validateHtml)
+    .addNode('headingwriter', headingWriter)
+    .addEdge(START,'cardSelector')
+    .addEdge('cardSelector','htmlCardWriter')
+    .addEdge('htmlCardWriter','validateHtml')
+    .addConditionalEdges('validateHtml',validateHtmlRouter)
+    .addEdge('headingwriter',END)
+    
+
+export const compiledGraph= graph.compile()
+
+
+
+
 
 
 

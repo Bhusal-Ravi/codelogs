@@ -1,6 +1,6 @@
 import express from 'express'
-import { GitHubWebHook } from '../types/githubWebhook'
-import { webhookQueue } from '../queue/webhook_queue'
+import type { GitHubWebHook } from '../types/githubWebhook.ts'
+import { webhookQueue } from '../queue/webhook_queue.ts'
 const router = express.Router()
 
 

@@ -1,7 +1,7 @@
 import {Queue, Worker} from 'bullmq'
-import { connection } from '../config/redis_connection'
-import { GitHubWebHook } from '../types/githubWebhook'
-import { pool } from '../config/db_connection'
+import { connection } from '../config/redis_connection.ts'
+import type { GitHubWebHook } from '../types/githubWebhook.ts'
+import { pool } from '../config/db_connection.ts'
 
 function parseCommitType(message: string): string {
   const match = message.match(/^(\w+)(\(.+\))?!?:/)
