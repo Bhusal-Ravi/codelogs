@@ -2,6 +2,21 @@ import { TwitterApi } from "twitter-api-v2"
 import dotenv from 'dotenv'
 dotenv.config()
 
+function formatUnknownError(error: unknown): string {
+  if (error instanceof Error) {
+    return `${error.name}: ${error.message}`
+  }
+
+  if (typeof error === 'string') {
+    return error
+  }
+
+  try {
+    return JSON.stringify(error)
+  } catch {
+    return 'Unknown non-serializable error'
+  }
+}
 
 
 
@@ -18,7 +33,7 @@ const twitterClient = new TwitterApi({
   try{
 
  
-const mediaId = await rwClient.v1.uploadMedia(screenshot, { type: "png" })
+const mediaId = await rwClient.v1.uploadMedia(screenshot, { mimeType: "png" })
 
   
   const tweet = await rwClient.v2.tweet({
@@ -28,7 +43,7 @@ const mediaId = await rwClient.v1.uploadMedia(screenshot, { type: "png" })
 
   return tweet.data.id
    }catch(error){
-    console.log(error)
-    throw new Error
+    console.error('Failed to post tweet:', formatUnknownError(error))
+    throw new Error('Tweet post failed', { cause: error as Error })
 }  
 }

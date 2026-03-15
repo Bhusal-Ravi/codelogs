@@ -52,8 +52,8 @@ const webhookWorker= new Worker('webhook', async job=>{
 },{connection})
 
 webhookWorker.on('completed', async job=>{
-   const {commit_id}=job.data.pusher.name
-   console.log(`${commit_id} was sucessfully stored in the database`)
+   
+   console.log(` sucessfully stored in the database`)
 })
 
 webhookWorker.on('error', async( error)=>{
