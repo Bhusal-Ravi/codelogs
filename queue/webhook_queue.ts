@@ -13,7 +13,7 @@ const webhookWorker= new Worker('webhook', async job=>{
         const data:GitHubWebHook= job.data
         const commit_message=data.head_commit?.message
         const commit_type=parseCommitType(commit_message || "chore:" )
-        const commit_id=data.pusher.name
+        const commit_id=data.head_commit?.id
         const added=data.head_commit?.added
         const removed=data.head_commit?.removed
         const modified= data.head_commit?.modified
