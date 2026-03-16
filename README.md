@@ -1,12 +1,32 @@
-Twitter automation System.
-(Caption + Image) creation using Ai automation. Around 7.2k token (input + output) used per post generation (depends upon how many commits you had in the day)
-Using Groq llm provider
-Pupetter for (Html+Css) Image generation.
-If you have a paid version of twitter/X subscription you can you your api to automate daily posts into X.com
-Currently this system reads for webhooks from the Github Api to register daily commits details in the Postgress Supabase database
-BullMq for queuing the automation Ai/Agentic work.
-Every five hour a cron job schedules a X/twitter post creation job and generates a Caption and Image based on the overall commits of the day
-If any developers want to share their daily work in social media and has some X.com paid credits they can use this system
+# Twitter/X Automation System
+
+## Overview
+
+An AI-powered automation system that generates and posts daily Twitter/X content based on your GitHub commits.
+
+## How It Works
+
+- Every **5 hours**, a cron job schedules a post creation job
+- The system reads **webhooks from the GitHub API** to register daily commit details
+- Commit data is stored in a **PostgreSQL Supabase** database
+- Based on the day's overall commits, it generates a **caption + image** and posts to X/Twitter
+
+## Tech Stack
+
+- **AI/LLM:** Groq LLM provider — ~7,200 tokens used per post (input + output; varies by number of daily commits)
+- **Image Generation:** Puppeteer (HTML + CSS rendering)
+- **Queue Management:** BullMQ for scheduling and managing AI/agentic workloads
+- **Database:** PostgreSQL via Supabase
+- **Webhook Source:** GitHub API
+
+## Requirements
+
+- A paid X/Twitter subscription with API access is required to automate daily posts to X.com
+
+## Who Is This For?
+
+- Developers who want to **automatically share their daily work** on social media
+- Anyone with **X.com paid API credits** looking to streamline their developer presence
 
 
 Here are some demo:
