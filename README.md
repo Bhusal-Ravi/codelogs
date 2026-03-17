@@ -22,6 +22,8 @@ An AI-powered automation system that generates and posts daily Twitter/X content
 ## Requirements
 
 - A paid X/Twitter subscription with API access is required to automate daily posts to X.com
+- If personal device's vram and ram can support small LLm models you can use those as well instead of relying on Groq
+- Or If you have a Open Ai Api the llm use is written in Open AI Api calling format , Thus just changing the name of the model and the sdk provider can work
 
 ## Who Is This For?
 
