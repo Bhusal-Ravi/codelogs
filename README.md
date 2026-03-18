@@ -4,6 +4,7 @@
 
 An AI-powered automation system that generates and posts daily Twitter/X content based on your GitHub commits.
 
+
 ## How It Works
 
 - Every **5 hours**, a cron job schedules a post creation job
@@ -13,7 +14,7 @@ An AI-powered automation system that generates and posts daily Twitter/X content
 
 ## Tech Stack
 
-- **AI/LLM:** Groq LLM provider — ~7,200 tokens used per post (input + output; varies by number of daily commits)
+- **AI/LLM:** Groq LLM provider~7,200 tokens used per post (input + output; varies by number of daily commits)
 - **Image Generation:** Puppeteer (HTML + CSS rendering)
 - **Queue Management:** BullMQ for scheduling and managing AI/agentic workloads
 - **Database:** PostgreSQL via Supabase
